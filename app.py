@@ -1,6 +1,8 @@
+import math
 from curses.ascii import isdigit
+from os import abort
 
-from flask import Flask, jsonify, redirect, url_for, render_template, flash
+from flask import Flask, jsonify, redirect, url_for, render_template, flash, request
 import db
 
 app = Flask(__name__)
@@ -14,6 +16,14 @@ def inicio():
 def listar_carreras():
     carreras = db.listar_carreras()
     return render_template("carreras/lista.html", carreras = carreras)
+
+@app.route('/carreras/<int:id>', methods=['GET'])
+def detalle_carrera(id):
+    carrera = db.listar_carrera_id()
+    if carrera is None:
+        abort(404)
+    estudiantes = db.listar_estudiantes_de_carrera(id)
+    return render_template("carreras/detalle.html", carrera = carrera, estudiantes = estudiantes)
 
 @app.route('/carreras/nueva', methods=['GET', 'POST'])
 def crear_carrera():
@@ -80,8 +90,23 @@ def eliminar_carrera():
 
 @app.route('/estudiantes', methods=['GET'])
 def listar_estudiantes():
-    estudiantes = db.listar_estudiantes()
-    return render_template("/estudiantes/listar.html", estudiantes = estudiantes)
+    busqueda = request.args.get('q', "").strip()
+    carrera_raw = request.args.get('carrera_id', "").strip()
+    carrera_id = int(carrera_raw) if carrera_raw.isdigit() else ""
+
+    pagina_raw = request.args.get('page', "1")
+    pagina = int(pagina_raw) if pagina_raw.isdigit() and int(pagina_raw) > 0 else 1
+    por_pagina = 5
+
+    total_registros = db.contar_estudiantes(busqueda, carrera_id)
+    total_paginas = max(1, math.ceil(total_registros / por_pagina))
+    if pagina > total_paginas:
+        pagina = total_paginas
+
+    estudiantes = db.buscar_estudiantes(busqueda, carrera_id, pagina, por_pagina)
+    carreras = db.listar_carreras()
+
+    return render_template("estudiantes/lista.html", estudiantes = estudiantes, carreras = carreras,  pagina = pagina, carrera_id = carrera_id, total_paginas = total_paginas)
 
 @app.route('/estudiantes/nuevo', methods=['GET', 'POST'])
 def crear_estudiante():

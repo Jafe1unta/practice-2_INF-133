@@ -12,7 +12,7 @@ def listar_carreras():
     conexion = connect()
     cursor = conexion.cursor(dictionary=True)
     try:
-        sql = "SELECT * FROM carreras"
+        sql = "SELECT c.*, COUNT(e.id) AS total_estudiantes FROM carreras c LEFT JOIN estudiantes e ON c.id =  e.carrera_id GROUP BY c.id ORDER BY c.id ASC"
         cursor.execute(sql)
         conexion.commit()
         return cursor.fetchall()
@@ -204,6 +204,87 @@ def existe_correo_estudiante(correo, exclude_id=None):
     except Exception as e:
         conexion.rollback()
         raise e
+    finally:
+        cursor.close()
+        conexion.close()
+
+def listar_estudiantes_de_carrera(carrera_id):
+    conexion = connect()
+    cursor = conexion.cursor(dictionary=True)
+    try:
+        sql = "SELECT * FROM estudiantes WHERE id = %s ORDER BY apellido ASC, nombre ASC"
+        cursor.execute(sql, (carrera_id,))
+        resultado = cursor.fetchall()
+        conexion.commit()
+        return resultado
+    except Exception as e:
+        conexion.rollback()
+        raise e
+    finally:
+        cursor.close()
+        conexion.close()
+
+def buscar_estudiantes(busqueda = "", carrera_id = None, pagina = 1, por_pagina = 5):
+    conexion = connect()
+    cursor = conexion.cursor(dictionary=True)
+    try:
+        condiciones = []
+        parametros = []
+
+        if busqueda:
+            condiciones.append("(e.apellido LIKE %s OR e.correo LIKE %s)")
+            patron = f"%{busqueda}%"
+            parametros.extend([patron, patron])
+
+        if carrera_id:
+            condiciones.append("(e.carrera_id = %s)")
+            parametros.append(carrera_id)
+
+        where_sql = "WHERE" + "AND".join(condiciones) if condiciones else ""
+        offset = (pagina - 1) * por_pagina
+
+        sql = "SELECT e.*, c.nombre AS carrera From estudiantes e JOIN carreras c ON e.carrera_id = c.id {where_sql} ORDEN BY e.id ASC LIMIT %s OFFSET %s"
+        parametros.extend(por_pagina, offset)
+        cursor.execute(sql, tuple(parametros))
+        resultado = cursor.fetchall()
+        conexion.commit()
+        return resultado
+
+    except Exception as e:
+        conexion.rollback()
+        raise e
+    finally:
+        cursor.close()
+        conexion.close()
+
+def contar_estudiantes(busqueda = "", carrera_id = None):
+    conexion = connect()
+    cursor = conexion.cursor()
+    try:
+        condiciones = []
+        parametros = []
+
+        if busqueda:
+            condiciones.append("(apellido LIKE %s OR correo LIKE %s)")
+            patron = f"%{busqueda}%"
+            parametros.extend([patron, patron])
+
+        if carrera_id:
+            condiciones.append("(e.carrera_id = %s)")
+            parametros.append(carrera_id)
+
+        where_sql = "WHERE" + "AND".join(condiciones) if condiciones else ""
+        sql = f"SELCT COUNT(*) FROM estudiantes {where_sql}"
+
+        cursor.execute(sql, tuple(parametros))
+        resultado = cursor.fetchall()
+        conexion.commit()
+        return resultado
+
+    except Exception as e:
+        conexion.rollback()
+        raise e
+
     finally:
         cursor.close()
         conexion.close()
