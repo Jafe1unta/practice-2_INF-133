@@ -1,8 +1,8 @@
 import math
-from curses.ascii import isdigit
-from os import abort
 
-from flask import Flask, jsonify, redirect, url_for, render_template, flash, request
+import re
+
+from flask import Flask, jsonify, redirect, url_for, render_template, flash, request, abort
 import db
 
 app = Flask(__name__)
@@ -10,7 +10,7 @@ app.secret_key = "clave_secreta_academico"
 
 @app.route('/')
 def inicio():
-    return redirect((url_for(listar_carreras)))
+    return redirect(url_for("listar_carreras"))
 
 @app.route('/carreras', methods=['GET'])
 def listar_carreras():
@@ -19,7 +19,7 @@ def listar_carreras():
 
 @app.route('/carreras/<int:id>', methods=['GET'])
 def detalle_carrera(id):
-    carrera = db.listar_carrera_id()
+    carrera = db.listar_carrera_id(id)
     if carrera is None:
         abort(404)
     estudiantes = db.listar_estudiantes_de_carrera(id)
@@ -28,8 +28,8 @@ def detalle_carrera(id):
 @app.route('/carreras/nueva', methods=['GET', 'POST'])
 def crear_carrera():
     if request.method == 'POST':
-        nombre = request.form.get['nombre', ""].strip()
-        descripcion = request.form.get['descripcion', ""].strip()
+        nombre = request.form.get('nombre', "").strip()
+        descripcion = request.form.get('descripcion', "").strip()
         carrera = {'nombre' : nombre, 'descripcion' : descripcion}
 
         if not nombre:
@@ -48,14 +48,14 @@ def crear_carrera():
     return render_template("carreras/form.html", carrera = {})
 
 @app.route('/carreras/<int:id>/editar', methods=['GET', 'POST'])
-def editar_carrera():
+def editar_carrera(id):
     carrera = db.listar_carrera_id(id)
     if carrera is None:
         abort(404)
 
     if request.method == 'POST':
-        nombre = request.form.get['nombre', ""].strip()
-        descripcion = request.form.get['descripcion', ""].strip()
+        nombre = request.form.get('nombre', "").strip()
+        descripcion = request.form.get('descripcion', "").strip()
 
         carrera["nombre"] = nombre
         carrera["descripcion"] = descripcion
@@ -99,7 +99,7 @@ def listar_estudiantes():
     por_pagina = 5
 
     total_registros = db.contar_estudiantes(busqueda, carrera_id)
-    total_paginas = max(1, math.ceil(total_registros / por_pagina))
+    total_paginas = max(1, math.ceil(total_registros/por_pagina))
     if pagina > total_paginas:
         pagina = total_paginas
 
@@ -110,13 +110,13 @@ def listar_estudiantes():
 
 @app.route('/estudiantes/nuevo', methods=['GET', 'POST'])
 def crear_estudiante():
-    carreras = listar_carreras()
+    carreras = db.listar_carreras()
 
     if request.method == 'POST':
-        nombre = request.form.get['nombre', ""].strip()
-        apellido = request.form.get['apellido', ""].strip()
-        correo = request.form.get['correo', ""].strip()
-        carrera_id = request.form.get['carrera_id', ""].strip()
+        nombre = request.form.get('nombre', "").strip()
+        apellido = request.form.get('apellido', "").strip()
+        correo = request.form.get('correo', "").strip()
+        carrera_id = request.form.get('carrera_id', "").strip()
 
         estudiante = {
             "nombre": nombre,
@@ -134,6 +134,9 @@ def crear_estudiante():
         if db.existe_correo_estudiante(correo):
             flash("El estudiante ya esta registrado", "danger")
             return render_template("estudiantes/form.html",carreras = carreras, estudiante = estudiante)
+        if not re.match(r"^[\w\.-]+@[\w\.-]+\.\w{2,}$", correo):
+            flash("El formato del correo electrónico no es válido.", "danger")
+            return render_template("estudiantes/form.html", carreras=carreras, estudiante=estudiante)
         if not carrera_id.isdigit() or db.listar_carrera_id(int(carrera_id)) is None:
             flash("la carrera seleccionada no existe","danger")
             return render_template("estudiantes/form.html", carreras = carreras, estudiante = estudiante)
@@ -150,13 +153,13 @@ def editar_estudiante(id):
     if estudiante is None:
         abort(404)
 
-    carreras = db.listar_carrera()
+    carreras = db.listar_carreras()
 
     if request.method == 'POST':
-        nombre = request.form.get['nombre', ""].strip()
-        apellido = request.form.get['apellido', ""].strip()
-        correo = request.form.get['correo', ""].strip()
-        carrera_id = request.form.get['carrera_id', ""].strip()
+        nombre = request.form.get('nombre', "").strip()
+        apellido = request.form.get('apellido', "").strip()
+        correo = request.form.get('correo', "").strip()
+        carrera_id = request.form.get('carrera_id', "").strip()
 
         estudiante.update({
             "nombre": nombre,
@@ -172,6 +175,9 @@ def editar_estudiante(id):
         if len(nombre) > 80 or len(apellido) > 80 or len(correo) > 120:
             flash("Se excedio la longitud maxima(nombre:80, apellido: 80, correo: 120)", "danger")
             return render_template("estudiantes/form.html", carreras = carreras, estudiante = estudiante)
+        if not re.match(r"^[\w\.-]+@[\w\.-]+\.\w{2,}$", correo):
+            flash("El formato del correo electrónico no es válido.", "danger")
+            return render_template("estudiantes/form.html", carreras=carreras, estudiante=estudiante)
         if db.existe_correo_estudiante(correo, exclude_id=id):
             flash("Existe otro estudiante registrado con ese correo", "danger")
             return render_template("estudiantes/form.html", carreras = carreras, estudiante = estudiante)

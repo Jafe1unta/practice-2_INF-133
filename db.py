@@ -14,8 +14,9 @@ def listar_carreras():
     try:
         sql = "SELECT c.*, COUNT(e.id) AS total_estudiantes FROM carreras c LEFT JOIN estudiantes e ON c.id =  e.carrera_id GROUP BY c.id ORDER BY c.id ASC"
         cursor.execute(sql)
+        resultado = cursor.fetchall()
         conexion.commit()
-        return cursor.fetchall()
+        return resultado
     except Exception as e:
         conexion.rollback()
         raise e
@@ -29,8 +30,9 @@ def listar_carrera_id(id):
     try:
         sql = "SELECT * FROM carreras WHERE id = %s"
         cursor.execute(sql, (id,))
+        resultado = cursor.fetchone()
         conexion.commit()
-        return cursor.fetchone()
+        return resultado
     except Exception as e:
         conexion.rollback()
         raise e
@@ -113,12 +115,13 @@ def listar_estudiantes():
 
 def listar_estudiante_id(id):
     conexion = connect()
-    cursor = conexion.cursor()
+    cursor = conexion.cursor(dictionary=True)
     try:
         sql = "SELECT * FROM estudiantes WHERE id = %s"
         cursor.execute(sql, (id,))
+        resultado = cursor.fetchone()
         conexion.commit()
-        return cursor.fetchone()
+        return resultado
     except Exception as e:
         conexion.rollback()
         raise e
@@ -212,7 +215,7 @@ def listar_estudiantes_de_carrera(carrera_id):
     conexion = connect()
     cursor = conexion.cursor(dictionary=True)
     try:
-        sql = "SELECT * FROM estudiantes WHERE id = %s ORDER BY apellido ASC, nombre ASC"
+        sql = "SELECT * FROM estudiantes WHERE carrera_id = %s ORDER BY apellido ASC, nombre ASC"
         cursor.execute(sql, (carrera_id,))
         resultado = cursor.fetchall()
         conexion.commit()
@@ -243,8 +246,8 @@ def buscar_estudiantes(busqueda = "", carrera_id = None, pagina = 1, por_pagina 
         where_sql = "WHERE" + "AND".join(condiciones) if condiciones else ""
         offset = (pagina - 1) * por_pagina
 
-        sql = "SELECT e.*, c.nombre AS carrera From estudiantes e JOIN carreras c ON e.carrera_id = c.id {where_sql} ORDEN BY e.id ASC LIMIT %s OFFSET %s"
-        parametros.extend(por_pagina, offset)
+        sql = f"SELECT e.*, c.nombre AS carrera From estudiantes e JOIN carreras c ON e.carrera_id = c.id {where_sql} ORDER BY e.id ASC LIMIT %s OFFSET %s"
+        parametros.extend([por_pagina, offset])
         cursor.execute(sql, tuple(parametros))
         resultado = cursor.fetchall()
         conexion.commit()
@@ -274,10 +277,10 @@ def contar_estudiantes(busqueda = "", carrera_id = None):
             parametros.append(carrera_id)
 
         where_sql = "WHERE" + "AND".join(condiciones) if condiciones else ""
-        sql = f"SELCT COUNT(*) FROM estudiantes {where_sql}"
+        sql = f"SELECT COUNT(*) FROM estudiantes {where_sql}"
 
         cursor.execute(sql, tuple(parametros))
-        resultado = cursor.fetchall()
+        resultado = cursor.fetchone()[0]
         conexion.commit()
         return resultado
 
